@@ -28,22 +28,32 @@ OctoFit Tracker is a three-tier application for a school fitness program. The st
 
 ## Implementation decisions
 
-Record your plan here before editing code.
-
-- Presentation tier decision:
-- Logic tier decision:
-- Data tier decision:
-- Activity tracking approach:
-- Team management approach:
-- Leaderboard approach:
-- Workout suggestions approach:
+- Presentation tier decision: Keep page rendering and user feedback in React, and route all API requests through the shared client using relative `/api` paths. Each capability should show loading, meaningful empty, and accessible error states.
+- Logic tier decision: Keep request validation, domain rules, and response shaping in the Express routes/services. Return deliberate 4xx responses for invalid input or missing resources instead of exposing database cast errors as 500s.
+- Data tier decision: Use Mongoose models for required fields, references, and defaults. Keep seed data repeatable and non-destructive: update or add the OctoFit fixtures without removing unrelated records.
+- Activity tracking approach: Validate the activity type, minutes, and well-formed IDs for an existing user and team before writing. Compute points and `occurredAt` on the server, then persist the activity with its user and team references.
+- Team management approach: Require a name and return `400` when it is missing. Preserve the submitted name and mascot, and maintain member references when creating and listing teams.
+- Leaderboard approach: Sum activity points per team, sort totals from highest to lowest, and assign each result a 1-based rank.
+- Workout suggestions approach: Find the user by email and use their fitness goal and recent activity to select and explain a relevant suggestion. Return a deliberate 4xx when no user matches.
 
 ## Test plan
 
-Record the commands you run and what each failure means.
+### Current failing tests
 
-- Data-tier command: `npm run test:data --prefix octofit-tracker/backend`
-- API command: `npm run test:api --prefix octofit-tracker/backend`
-- Frontend command: `npm test --prefix octofit-tracker/frontend`
-- Backend build command: `npm run build --prefix octofit-tracker/backend`
-- Frontend build command: `npm run build --prefix octofit-tracker/frontend`
+- Data tier: `npm run test:data --prefix octofit-tracker/backend` — 4 of 5 tests fail because required user, team, activity, and workout fields are not validated. The seed contract passes.
+- API: `npm run test:api --prefix octofit-tracker/backend` — all 4 tests fail: invalid activity/team requests return `501` instead of `400`, the leaderboard is empty, and the workout suggestion lacks an explanatory reason.
+- Frontend: `npm test --prefix octofit-tracker/frontend` — all 15 tests fail: API data is not rendered, the workout request does not match the expected user, and loading, empty, and accessible error states are missing.
+
+### Smallest safe implementation order
+
+1. Complete Mongoose model constraints, references, and defaults; keep the seed idempotent and preserve unrelated data. Run the data contract tests.
+2. Implement and validate the activity and team endpoints, then the leaderboard and user-specific workout suggestions. Run API contract tests and the backend build.
+3. Connect the React views through the shared API client and implement loading, empty, and accessible error states. Run frontend tests and the frontend build.
+
+Run these checks in order so each tier is verified before implementing its dependent tier:
+
+- Data tier: `npm run test:data --prefix octofit-tracker/backend` — failures indicate model validation/defaults or seed behavior violates the data contract.
+- API: `npm run test:api --prefix octofit-tracker/backend` — failures indicate incorrect HTTP status codes or response shapes, invalid activity/team handling, leaderboard totals/ranks, or workout matching/reasons.
+- Backend build: `npm run build --prefix octofit-tracker/backend` — failures indicate backend TypeScript type-checking errors.
+- Frontend: `npm test --prefix octofit-tracker/frontend` — failures indicate API integration, rendered content, or accessible loading, empty, and error states do not meet the presentation contract.
+- Frontend build: `npm run build --prefix octofit-tracker/frontend` — failures indicate frontend TypeScript or Vite production-build errors.
