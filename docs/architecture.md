@@ -38,10 +38,22 @@ OctoFit Tracker is a three-tier application for a school fitness program. The st
 
 ## Test plan
 
-Run checks in dependency order: data contracts, API contracts, then frontend contracts; build each tier after its tests pass.
+### Current failing tests
 
-- Data tier: `npm run test:data --prefix octofit-tracker/backend` — failures indicate model validation/defaults or seed behavior violates the data contract, including seed idempotency or preservation of unrelated records.
+- Data tier: `npm run test:data --prefix octofit-tracker/backend` — 4 of 5 tests fail because required user, team, activity, and workout fields are not validated. The seed contract passes.
+- API: `npm run test:api --prefix octofit-tracker/backend` — all 4 tests fail: invalid activity/team requests return `501` instead of `400`, the leaderboard is empty, and the workout suggestion lacks an explanatory reason.
+- Frontend: `npm test --prefix octofit-tracker/frontend` — all 15 tests fail: API data is not rendered, the workout request does not match the expected user, and loading, empty, and accessible error states are missing.
+
+### Smallest safe implementation order
+
+1. Complete Mongoose model constraints, references, and defaults; keep the seed idempotent and preserve unrelated data. Run the data contract tests.
+2. Implement and validate the activity and team endpoints, then the leaderboard and user-specific workout suggestions. Run API contract tests and the backend build.
+3. Connect the React views through the shared API client and implement loading, empty, and accessible error states. Run frontend tests and the frontend build.
+
+Run these checks in order so each tier is verified before implementing its dependent tier:
+
+- Data tier: `npm run test:data --prefix octofit-tracker/backend` — failures indicate model validation/defaults or seed behavior violates the data contract.
 - API: `npm run test:api --prefix octofit-tracker/backend` — failures indicate incorrect HTTP status codes or response shapes, invalid activity/team handling, leaderboard totals/ranks, or workout matching/reasons.
-- Frontend: `npm test --prefix octofit-tracker/frontend` — failures indicate API integration, rendered content, or accessible loading, empty, and error states do not meet the presentation contract.
 - Backend build: `npm run build --prefix octofit-tracker/backend` — failures indicate backend TypeScript type-checking errors.
+- Frontend: `npm test --prefix octofit-tracker/frontend` — failures indicate API integration, rendered content, or accessible loading, empty, and error states do not meet the presentation contract.
 - Frontend build: `npm run build --prefix octofit-tracker/frontend` — failures indicate frontend TypeScript or Vite production-build errors.
